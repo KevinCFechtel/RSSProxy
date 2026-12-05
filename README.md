@@ -149,8 +149,11 @@ Article image source: `auto`, `image`, `enclosure` (image attachments only), or 
 - Overrides are applied only when rendering the output; original data is preserved.
 - Saving an override does not require an additional source fetch. The next reader request contacts the source as usual and applies the new override even after a source `304`.
 - Audio/video enclosures are preserved independently of article image overrides.
+- For episodes with audio/video enclosures, article artwork is emitted as Media RSS `content` with `medium="image"` rather than a standalone `thumbnail`. This keeps RSS audio/video enclosures ahead of artwork in Miniflux; ordinary news feeds retain their existing image output. Existing image enclosures and Media RSS artwork are reused instead of adding duplicate image attachments.
+- Podcast artwork MIME types use source declarations for the same URL or a known image suffix in the URL path. Unknown formats omit the MIME type but remain image attachments through `medium="image"`; no images are fetched or inspected.
 - RSS enclosure lengths are byte counts, never image widths. Missing lengths are returned as `0` (unknown).
 - XML extensions, such as iTunes, Media RSS, and Podcast Namespace, are preserved semantically with namespaces, attributes, and child order. Prefixes and XML syntax may change. This is not a lossless format round trip: normalized RSS/Atom/JSON core fields are mapped to RSS 2.0; source self/pagination links are not retained.
+- iTunes namespace spellings are accepted case-insensitively and emitted as `http://www.itunes.com/dtds/podcast-1.0.dtd`, so Miniflux recognizes episode durations. This also applies to previously stored snapshots, without configuration changes or a migration.
 - Some readers prefer their own favicons or cache images independently of the feed.
 
 Feeds without a title or website link require appropriate overrides. An empty or missing feed description, however, is returned as an empty `<description>` element without inventing replacement text. This allows, for example, replacing only the Capital feed's logo while leaving other metadata unchanged. Invalid entries cause the entire request to fail rather than silently dropping articles.
@@ -260,6 +263,20 @@ The CI helpers for release tags and the controlled feed source can be tested ind
 ```sh
 python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 ```
+
+The Miniflux compatibility suite uses the **actual upstream parser**, not gofeed or
+a local imitation. CI also runs it; to run it locally:
+
+```sh
+python3 .github/scripts/miniflux_compat.py
+```
+
+The script downloads the Miniflux commit pinned in the script and its Go build
+dependencies into a temporary test checkout. It checks listening time, image/audio
+detection, attachment order and duplicates against RSSProxy output. Miniflux is
+not an application dependency; the tests never fetch feed, audio or image URLs.
+Without this script, `go test` still runs the XML/rendering regression tests and
+explicitly skips only their real-Miniflux subtests.
 
 ```sh
 go test ./internal/feed -run '^$' -fuzz '^FuzzIdentityNeverPanics$' -fuzztime=30s

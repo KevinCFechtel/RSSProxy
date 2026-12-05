@@ -16,7 +16,7 @@ import (
 const (
 	ContentNS = "http://purl.org/rss/1.0/modules/content/"
 	MediaNS   = "http://search.yahoo.com/mrss/"
-	ITunesNS  = "http://www.itunes.com/DTDs/PodCast-1.0.dtd"
+	ITunesNS  = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 	AtomNS    = "http://www.w3.org/2005/Atom"
 	RSS1NS    = "http://purl.org/rss/1.0/"
 	DCNS      = "http://purl.org/dc/elements/1.1/"
@@ -114,6 +114,11 @@ func readElement(d *xml.Decoder, start xml.StartElement, depth int, count *int) 
 	// Common broken spellings are repaired in generated extension metadata.
 	if strings.EqualFold(e.Name.Space, ITunesNS) {
 		e.Name.Space = ITunesNS
+	}
+	for i := range e.Attrs {
+		if strings.EqualFold(e.Attrs[i].Name.Space, ITunesNS) {
+			e.Attrs[i].Name.Space = ITunesNS
+		}
 	}
 	if e.Name.Space == strings.TrimSuffix(MediaNS, "/") {
 		e.Name.Space = MediaNS
@@ -361,13 +366,16 @@ func rssCoreNamespace(namespace string) bool {
 }
 
 func namespacePrefix(namespace string) string {
+	// Older persisted snapshots may still contain the mixed-case URI. Repair
+	// those during rendering too, including namespaced attributes and children.
+	if strings.EqualFold(namespace, ITunesNS) {
+		return "itunes"
+	}
 	switch namespace {
 	case ContentNS:
 		return "content"
 	case MediaNS:
 		return "media"
-	case ITunesNS:
-		return "itunes"
 	case AtomNS:
 		return "atom"
 	case DCNS:
