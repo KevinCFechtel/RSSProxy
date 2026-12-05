@@ -211,10 +211,13 @@ func Render(c Config, doc *Document, identities map[string]Identity) ([]byte, er
 				}
 			}
 		}
+		podcast := false
 		for _, e := range item.Enclosures {
 			if e == nil || e.URL == "" || e.Type == "" {
 				return nil, fmt.Errorf("item %d has an invalid enclosure", index+1)
 			}
+			kind := strings.ToLower(e.Type)
+			podcast = podcast || strings.HasPrefix(kind, "audio/") || strings.HasPrefix(kind, "video/")
 			if strings.HasPrefix(e.Type, "image/") &&
 				(c.Overrides.ItemImage.Mode == "replace" || c.Overrides.ItemImage.Mode == "remove") {
 				continue
@@ -231,12 +234,23 @@ func Render(c Config, doc *Document, identities map[string]Identity) ([]byte, er
 		}
 		img := selectImage(c.Overrides.ItemImageSource, item, out.Extras)
 		img = c.Overrides.ItemImage.Apply(resolve(itemBaseURL, img))
+		imageType := ""
+		if podcast {
+			imageType = podcastImageType(itemBaseURL, img, item.Enclosures, out.Extras)
+		}
 		if c.Overrides.ItemImage.Mode == "replace" || c.Overrides.ItemImage.Mode == "remove" ||
 			(c.Overrides.ItemImageSource != "" && c.Overrides.ItemImageSource != "auto") {
 			out.Extras = filterArtwork(out.Extras)
 		}
+		if podcast {
+			preparePodcastArtwork(&out, itemBaseURL)
+		}
 		if img != "" && c.Overrides.ItemImage.Mode != "remove" {
-			if !hasArtwork(out.Extras, img) {
+			if podcast {
+				if !hasPodcastImage(out, itemBaseURL, img) {
+					out.Extras = append(out.Extras, podcastImage(img, imageType))
+				}
+			} else if !hasArtwork(out.Extras, img) {
 				out.Extras = append(out.Extras, artwork(MediaNS, "thumbnail", img))
 			}
 		}
@@ -276,7 +290,7 @@ func artwork(ns, name, value string) Element {
 }
 
 func imageElement(e Element) bool {
-	return (e.Name.Space == ITunesNS && e.Name.Local == "image") ||
+	return (strings.EqualFold(e.Name.Space, ITunesNS) && e.Name.Local == "image") ||
 		(e.Name.Space == MediaNS && (e.Name.Local == "thumbnail" ||
 			(e.Name.Local == "content" && (strings.HasPrefix(e.Attr("type"), "image/") || e.Attr("medium") == "image"))))
 }
@@ -357,6 +371,9 @@ func selectImage(source string, item *gofeed.Item, extras []Element) string {
 			matches := imageElement(e)
 			if ns != "" {
 				matches = e.Name.Space == ns && e.Name.Local == name
+				if ns == ITunesNS {
+					matches = strings.EqualFold(e.Name.Space, ns) && e.Name.Local == name
+				}
 			}
 			if matches {
 				if value := e.Attr("url"); value != "" {

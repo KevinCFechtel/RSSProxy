@@ -107,7 +107,7 @@ class Smoke:
             "podcast enclosure was damaged",
         )
         require(
-            item.findtext("{http://www.itunes.com/DTDs/PodCast-1.0.dtd}duration") == "01:23:45",
+            item.findtext("{http://www.itunes.com/dtds/podcast-1.0.dtd}duration") == "01:23:45",
             "podcast metadata was lost",
         )
         return guid.text, headers["ETag"]

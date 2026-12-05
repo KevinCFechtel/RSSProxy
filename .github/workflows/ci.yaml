@@ -58,6 +58,8 @@ jobs:
         run: go build -trimpath ./cmd/rssproxy
       - name: Test CI helpers
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Test compatibility with the pinned Miniflux parser
+        run: python3 .github/scripts/miniflux_compat.py
       - name: Identity fuzzing
         run: go test ./internal/feed -run '^$' -fuzz '^FuzzIdentityNeverPanics$' -fuzztime=10s -parallel=2
       - name: Parser fuzzing

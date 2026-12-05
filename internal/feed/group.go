@@ -138,7 +138,7 @@ func resolveGroupExtras(base string, elements []Element) []Element {
 	result := make([]Element, 0, len(elements))
 	for _, e := range elements {
 		e.Attrs = slices.Clone(e.Attrs)
-		if e.Name.Space == MediaNS || e.Name.Space == ITunesNS ||
+		if e.Name.Space == MediaNS || strings.EqualFold(e.Name.Space, ITunesNS) ||
 			e.Name.Space == PodcastNS || e.Name.Space == AtomNS ||
 			(rssCoreNamespace(e.Name.Space) && e.Name.Local == "source") {
 			for i := range e.Attrs {
