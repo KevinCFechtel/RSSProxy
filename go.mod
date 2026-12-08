@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/mmcdole/gofeed v1.5.0
+	github.com/mmcdole/gofeed v1.6.0
 	golang.org/x/net v0.63.0
 )
 
