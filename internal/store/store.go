@@ -569,8 +569,8 @@ func (s *Store) Save(ctx context.Context, c feed.Config) (int64, error) {
 			return 0, err
 		}
 	}
-	if l.Config.URL != c.URL || !slices.Equal(l.Config.SourceIDs, c.SourceIDs) {
-		// Never reuse a snapshot or validators after changing sources.
+	if l.Config.URL != c.URL || l.Config.ProxyURL != c.ProxyURL || !slices.Equal(l.Config.SourceIDs, c.SourceIDs) {
+		// Never reuse a snapshot or validators after changing sources or routes.
 		if _, err := tx.Exec(ctx, `DELETE FROM rssproxy_fetch_state WHERE feed_id=$1`, c.ID); err != nil {
 			return 0, err
 		}

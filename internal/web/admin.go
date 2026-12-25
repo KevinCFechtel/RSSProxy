@@ -249,6 +249,7 @@ func configFromForm(r *http.Request) (feed.Config, error) {
 	c.Name = strings.TrimSpace(r.PostForm.Get("name"))
 	c.Path = strings.TrimSpace(r.PostForm.Get("path"))
 	c.URL = strings.TrimSpace(r.PostForm.Get("url"))
+	c.ProxyURL = strings.TrimSpace(r.PostForm.Get("proxy_url"))
 	c.Type = r.PostForm.Get("type")
 	for _, value := range r.PostForm["source_ids"] {
 		id, parseErr := strconv.ParseInt(value, 10, 64)

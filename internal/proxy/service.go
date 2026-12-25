@@ -16,7 +16,7 @@ import (
 )
 
 type Source interface {
-	Get(context.Context, string, fetch.Validators) (fetch.Result, error)
+	Get(context.Context, feed.Config, fetch.Validators) (fetch.Result, error)
 }
 
 type Repository interface {
@@ -168,7 +168,7 @@ func (s *Service) fetchDocument(ctx context.Context, l *store.Locked) (*feed.Doc
 	if err != nil {
 		return nil, fetch.Validators{}, err
 	}
-	result, err := s.Source.Get(ctx, l.Config.URL, state.Validators)
+	result, err := s.Source.Get(ctx, l.Config, state.Validators)
 	if err != nil {
 		var upstream *fetch.Error
 		if !errors.As(err, &upstream) {
