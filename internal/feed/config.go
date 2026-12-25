@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -58,6 +59,8 @@ type Config struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 	URL  string `json:"url"`
+	// ProxyURL selects an explicit HTTP(S) forward proxy; empty means direct.
+	ProxyURL string `json:"proxy_url,omitempty"`
 	// Type is empty for regular feeds and "group" for merged feeds.
 	Type      string       `json:"type,omitempty"`
 	SourceIDs []int64      `json:"source_ids,omitempty"`
@@ -82,6 +85,24 @@ func HTTPURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+// HTTPProxyURL allows proxy credentials, but never returns them in errors.
+func HTTPProxyURL(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if len(raw) > 4096 || err != nil || u == nil ||
+		(u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.Opaque != "" ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery ||
+		strings.Contains(raw, "#") || strings.HasSuffix(u.Host, ":") {
+		return nil, errors.New("proxy URL must be an absolute HTTP(S) URL with optional credentials and port, without a path, query or fragment")
+	}
+	if port := u.Port(); port != "" {
+		number, err := strconv.Atoi(port)
+		if err != nil || number < 1 || number > 65535 {
+			return nil, errors.New("proxy URL port must be between 1 and 65535")
+		}
+	}
+	return u, nil
+}
+
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.Name) == "" || len(c.Name) > 200 {
 		return errors.New("name must contain 1–200 characters")
@@ -101,6 +122,9 @@ func (c Config) Validate() error {
 		if c.URL != "" {
 			return errors.New("groups do not have a source URL")
 		}
+		if c.ProxyURL != "" {
+			return errors.New("configure the proxy on individual source feeds, not on groups")
+		}
 		if len(c.SourceIDs) == 0 || len(c.SourceIDs) > 8 {
 			return errors.New("group requires between 1 and 8 source feeds")
 		}
@@ -113,6 +137,11 @@ func (c Config) Validate() error {
 		}
 	default:
 		return errors.New("unknown feed type")
+	}
+	if c.ProxyURL != "" {
+		if _, err := HTTPProxyURL(c.ProxyURL); err != nil {
+			return err
+		}
 	}
 	u, err := url.ParseRequestURI(c.Path)
 	if err != nil || u.Path != c.Path || u.RawQuery != "" || u.Host != "" ||

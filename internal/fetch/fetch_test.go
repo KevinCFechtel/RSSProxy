@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/KevinCFechtel/RSSProxy/internal/feed"
 )
 
 func TestNetworkPolicy(t *testing.T) {
@@ -52,11 +54,11 @@ func TestEveryGetContactsSourceAndValidates(t *testing.T) {
 	}))
 	defer server.Close()
 	f := localFetcher(1024)
-	first, err := f.Get(context.Background(), server.URL, Validators{})
+	first, err := f.Get(context.Background(), feed.Config{URL: server.URL}, Validators{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := f.Get(context.Background(), server.URL, first.Validators)
+	second, err := f.Get(context.Background(), feed.Config{URL: server.URL}, first.Validators)
 	if err != nil || !second.NotModified || calls != 2 {
 		t.Fatalf("source not contacted: result=%+v calls=%d err=%v", second, calls, err)
 	}
@@ -68,10 +70,10 @@ func TestBlockedLocalSourceAndRedirect(t *testing.T) {
 		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data/", http.StatusFound)
 	}))
 	defer server.Close()
-	if _, err := New(time.Second, 1024, nil).Get(context.Background(), server.URL, Validators{}); err == nil {
+	if _, err := New(time.Second, 1024, nil).Get(context.Background(), feed.Config{URL: server.URL}, Validators{}); err == nil {
 		t.Fatal("localhost accepted without allowance")
 	}
-	if _, err := localFetcher(1024).Get(context.Background(), server.URL, Validators{}); err == nil {
+	if _, err := localFetcher(1024).Get(context.Background(), feed.Config{URL: server.URL}, Validators{}); err == nil {
 		t.Fatal("redirect bypassed network policy")
 	}
 }
@@ -103,7 +105,7 @@ func TestCompressedBodyLimitAndHTTPFailures(t *testing.T) {
 		{"/gzip", 502}, {"/429", 429}, {"/503", 503}, {"/slow", 504},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-		_, err := f.Get(ctx, server.URL+tt.path, Validators{})
+		_, err := f.Get(ctx, feed.Config{URL: server.URL + tt.path}, Validators{})
 		cancel()
 		var upstream *Error
 		if !errors.As(err, &upstream) || upstream.Status != tt.status {

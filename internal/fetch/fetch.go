@@ -134,9 +134,27 @@ func Allowed(ip netip.Addr, allow []netip.Prefix) bool {
 	return true
 }
 
-func (f *Fetcher) Get(ctx context.Context, rawURL string, validators Validators) (Result, error) {
+func (f *Fetcher) Get(ctx context.Context, source feed.Config, validators Validators) (Result, error) {
+	rawURL := source.URL
 	if _, err := feed.HTTPURL(rawURL); err != nil {
 		return Result{}, &Error{Status: http.StatusBadGateway, Message: "Invalid source URL"}
+	}
+	client := f.Client
+	if source.ProxyURL != "" {
+		proxyURL, err := feed.HTTPProxyURL(source.ProxyURL)
+		if err != nil {
+			return Result{}, &Error{Status: http.StatusBadGateway, Message: "Invalid HTTP proxy URL"}
+		}
+		// Isolate routing and connection pools from other feeds, including
+		// concurrent direct requests. Never fall back to a direct connection.
+		// The guarded DialContext now validates the proxy's IP; destination
+		// DNS and network restrictions beyond this hop are the proxy's duty.
+		transport := f.Client.Transport.(*http.Transport).Clone()
+		transport.Proxy = http.ProxyURL(proxyURL)
+		defer transport.CloseIdleConnections()
+		proxied := *f.Client
+		proxied.Transport = transport
+		client = &proxied
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -150,7 +168,7 @@ func (f *Fetcher) Get(ctx context.Context, rawURL string, validators Validators)
 	if validators.LastModified != "" {
 		req.Header.Set("If-Modified-Since", validators.LastModified)
 	}
-	resp, err := f.Client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		status, message := http.StatusBadGateway, "Source request failed (connection, redirect or network policy)"
 		var timeout net.Error

@@ -8,10 +8,12 @@
 <label>Name (internal)<input name="name" value="{{.Config.Name}}" required maxlength="200"></label>
 <label>Public endpoint<input name="path" placeholder="/feeds/faz" value="{{.Config.Path}}" required></label>
 {{if eq .Config.Type "group"}}
-<p>Choose 1–8 existing source feeds. The order below determines which copy wins when an article appears in several feeds. Identity rules use the original GUID or resolved article URL.</p>
+<p>Choose 1–8 existing source feeds. The order below determines which copy wins when an article appears in several feeds. Identity rules use the original GUID or resolved article URL. Each source uses its own HTTP proxy setting.</p>
 {{range .GroupOptions}}<label class="group-source"><input type="checkbox" name="source_ids" value="{{.ID}}" {{if .Selected}}checked{{end}}> {{.Name}} ({{.Path}})</label>{{else}}<p>Create a regular feed first.</p>{{end}}
 {{else}}
 <label>Source URL<input type="url" name="url" value="{{.Config.URL}}" required></label>
+<label>HTTP proxy URL (optional)<input type="url" name="proxy_url" value="{{.Config.ProxyURL}}" placeholder="http://gost-host:8080" maxlength="4096" autocomplete="off"></label>
+<p>Leave empty for direct fetching. HTTP(S) forward proxies are supported, including HTTPS feeds via CONNECT and optional <code>http://user:password@host:port</code> authentication. Private proxy IPs must be explicitly permitted in <code>ALLOWED_NETWORKS</code>. Only feed requests use this proxy, not images or enclosures. The trusted proxy resolves feed destinations and must restrict access to internal networks.</p>
 {{end}}
 </fieldset>
 <fieldset><legend>Article identity</legend>
