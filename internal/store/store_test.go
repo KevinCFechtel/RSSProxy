@@ -183,6 +183,35 @@ func TestLockCancellationDoesNotLeakSessionLock(t *testing.T) {
 	next.Close()
 }
 
+func TestProxyChangesResetFetchState(t *testing.T) {
+	db := testutil.Database(t)
+	ctx := context.Background()
+	id, err := db.Save(ctx, configuration())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, proxyURL := range []string{"http://gost:8080", "http://other-gost:8080", ""} {
+		commit(t, db, id, document(t, "Title", "heading"))
+		c, err := db.ByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.ProxyURL = proxyURL
+		if _, err := db.Save(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		l, err := db.Lock(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := l.State(ctx)
+		l.Close()
+		if err != nil || state.Document != nil || state.Validators.ETag != "" {
+			t.Fatal("old snapshot/validators survived a proxy route change")
+		}
+	}
+}
+
 func TestLegacyImportIsReadOnlyAndIdempotent(t *testing.T) {
 	db := testutil.Database(t)
 	ctx := context.Background()

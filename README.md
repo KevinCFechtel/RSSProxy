@@ -73,10 +73,56 @@ Versioned SQL migrations run at startup under a database lock. The database user
 | `SOURCE_TIMEOUT` | `20s`, including redirects and response body |
 | `REQUEST_TIMEOUT` | `60s`, including waiting for the feed lock and database processing |
 | `MAX_FEED_BYTES` | `10485760` decompressed bytes |
-| `ALLOWED_NETWORKS` | Optional comma-separated CIDR allowlist for internal sources |
+| `ALLOWED_NETWORKS` | Optional comma-separated CIDR allowlist for internal sources and HTTP proxy servers |
 | `LEGACY_DATABASE_URL` | Optional separate goRssDedup database for the initial import |
 
 For `DATABASE_URL`, `LEGACY_DATABASE_URL`, `AUTH_USER`, and `AUTH_PASSWORD`, `<NAME>_FILE` can be used instead to read from secret files. Do not specify both a value and a file. pgx also supports its usual `PG*` environment variables; Compose uses `PGPASSWORD` so that special characters in passwords do not need to be interpolated into a URL.
+
+## HTTP proxy for selected feeds (Gost)
+
+Under **`/admin/` → Edit / Preview**, set **HTTP proxy URL (optional)** only for
+feeds that should use your forward proxy, for example `http://192.168.10.15:8080`.
+Leave it empty for direct fetching. This follows Miniflux's per-feed proxy URL
+approach ([upstream request builder](https://github.com/miniflux/v2/blob/09473722554f9996a22b9abbcea1ad75f68c2e52/internal/reader/fetcher/request_builder.go)).
+
+For a Gost HTTP proxy on another machine in your LAN:
+
+1. Use that machine's reachable IP/hostname and Gost's HTTP listening port, not
+   `localhost` (which would refer to RSSProxy's own machine/container).
+2. Explicitly allow the proxy's IP in `.env`, for example
+   `ALLOWED_NETWORKS=192.168.10.15/32`. Preserve any existing required entries,
+   separated by commas. Recreate the service after changing this setting:
+   `docker compose up -d`.
+3. Enter `http://192.168.10.15:8080` in the selected feed's proxy field and save.
+   Use the same HTTP proxy URL for HTTP **and HTTPS** feeds: HTTPS uses `CONNECT`
+   and still verifies the feed server's TLS certificate.
+
+- Optional proxy Basic Auth: `http://username:password@192.168.10.15:8080`.
+  Percent-encode special characters in credentials, such as `@` as `%40`.
+  Credentials are stored in the feed configuration and visible in its edit form,
+  but are not included in the feed list, public responses, or logs.
+- HTTP and HTTPS connections **to the proxy** are supported; SOCKS proxies are not.
+  A plain HTTP proxy does not encrypt proxy credentials or HTTP feed traffic.
+  Use a trusted LAN/VPN or an HTTPS proxy when crossing untrusted networks.
+- The setting also applies when that source is fetched through a group. Configure
+  each member feed separately; groups do not have their own proxy URL.
+- Redirects remain on the configured proxy. Timeouts, size limits and conditional
+  requests remain in effect. Proxy failures never fall back to a direct fetch.
+- Changing/removing the proxy clears that feed's stored snapshot and validators
+  so the next fetch obtains a fresh response; article identities are retained.
+- Only the source feed is fetched. Images, article pages and enclosures are still
+  URL references, not downloaded through RSSProxy.
+- No global `HTTP_PROXY`, `HTTPS_PROXY` or `NO_PROXY` environment settings are used.
+  Existing feeds remain direct; configuration is persisted without a SQL migration.
+
+**Security boundary:** RSSProxy validates and pins the IP of the connected proxy
+using the same network policy as direct connections. With a forward proxy, the
+proxy resolves and contacts source destinations, including redirect targets.
+RSSProxy cannot enforce its local IP policy on those remote connections. Use only
+a trusted proxy and restrict its destination networks/ports in Gost or its egress
+firewall, especially local, private, link-local and metadata addresses. Adding a
+proxy IP to `ALLOWED_NETWORKS` also permits direct sources at that IP; keep the
+allowlist narrow. Do not expose an unauthenticated Gost proxy to the Internet.
 
 ## Stable article identities
 
@@ -195,7 +241,7 @@ Check imported truncation rules using the preview. “End” continues to use a 
 
 Valid `Retry-After` headers are forwarded on source errors. No automatic retries or hidden fallback responses.
 
-SSRF protection checks DNS responses and connects only to validated IP addresses. Private, local, link-local, metadata, and other special networks are blocked by default. Redirects undergo the same checks; HTTPS downgrades and environment proxies are disabled. Explicitly allow only specific internal feed destinations using `ALLOWED_NETWORKS`. Supplement this with network egress rules.
+For direct fetches, SSRF protection checks DNS responses and connects only to validated IP addresses. Private, local, link-local, metadata, and other special networks are blocked by default. Redirects undergo the same checks; HTTPS downgrades and environment proxies are disabled. Explicitly allow only specific internal feed destinations or proxy servers using `ALLOWED_NETWORKS`. For explicitly proxied feeds, destination network enforcement is delegated to the trusted proxy as described above. Supplement this with network egress rules.
 
 The administration uses constant-time comparison of hashed Basic Auth credentials, CSRF tokens, cross-origin checks, HTML escaping, CSP, and bounded form data. The service has HTTP/database deadlines and size/XML structure limits. Configure login rate limits at the reverse proxy before public deployment.
 

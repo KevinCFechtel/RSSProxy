@@ -9,6 +9,7 @@
 <dt>Group sources</dt><dd>{{range .SourceNames}}{{.}}; {{end}}</dd>
 {{else}}
 <dt>Source</dt><dd>{{.Config.URL}}</dd>
+<dt>Fetching</dt><dd>{{if .Config.ProxyURL}}HTTP proxy configured{{else}}Direct{{end}}</dd>
 {{end}}
 <dt>Identity</dt><dd>{{.Config.Identity.Source}} / {{.Config.Identity.Kind}}{{if eq .Config.Identity.Kind "legacy"}} <strong>Imported truncation rule – please check using the preview.</strong>{{end}}</dd>
 <dt>Last attempt</dt><dd>{{if .State.LastAttempt}}{{.State.LastAttempt.Format "2006-01-02 15:04:05 MST"}}{{else}}Not fetched yet{{end}}</dd>
